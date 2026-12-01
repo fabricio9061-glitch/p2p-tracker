@@ -506,6 +506,12 @@ function itemRegistro(ent,rec){
         it.titulo=tituloCategoria(rec.descripcion,tipo==='ingreso'?'Ingreso':'Egreso');
         it.montoTxt=montoEnCuenta(tipo==='ingreso'?rec.monto:-rec.monto,cuenta,{signo:tipo==='ingreso'});
         it.montoClase='';
+        /* v8.5.3 — Un egreso en USDT dice también cuánto es en pesos: lo que
+           costaron esos USDT, a lo que se compraron (los lotes más viejos primero) */
+        if(tipo==='egreso'&&cuenta==='USDT'){
+            const v=movimientoValorUYU(rec);
+            if(v>0)it.derTxt='≈ '+dinero(v,'UYU');
+        }
         it.sub=monos+'<span>'+escHtml(rec.nota?rec.nota:(tipo==='ingreso'?'Ingreso':'Egreso'))+'</span>'+lapiz;
         buscable=[tipo,rec.descripcion,rec.nota,fmtNum(rec.monto),String(rec.monto)].join(' ');
     }else if(tipo==='transferencia'){
