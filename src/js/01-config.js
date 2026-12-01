@@ -26,7 +26,7 @@ const CONFIG = {
      * Antes de cada commit: subir APP_VERSION y agregar la entrada en CHANGELOG.
      * La versión la ve el usuario en Más y en Novedades.
      * ═══════════════════════════════════════════════════════════════════════ */
-    APP_VERSION: '8.6.0',
+    APP_VERSION: '8.6.1',
     EMAIL_DOMAIN: '@p2p-tracker.app',
     /* v8.0.0 — Cada cuenta se identifica con su sigla sobre su color; las que
        tienen logo (ver LOGOS, abajo) muestran el logo. Los colores se
@@ -301,6 +301,10 @@ _selftestWireCompression();
  * type: 'feature' | 'improve' | 'fix' | 'perf'
  */
 const CHANGELOG = [
+    {version:'8.6.1', date:'2026-12-01', headline:'Los avisos al borrar dicen en qué se usó la plata, y el saldo inicial de una cuenta nueva vale desde el principio.', changes:[
+        {type:'improve', title:'Borrar un ingreso ya usado', desc:'Si borrar un ingreso (por ejemplo, un préstamo) deja una cuenta en negativo en algún momento, el aviso dice además con qué se usó esa plata: la compra de USDT, la transferencia a otra cuenta o el egreso. Así sabés qué cambiar primero.'},
+        {type:'fix', title:'Saldo inicial de una cuenta nueva', desc:'El saldo con el que creás una cuenta ahora cuenta desde el principio de su libro. Antes se anotaba con la hora de hoy, y no te dejaba cargar compras o transferencias de días anteriores pagadas desde esa cuenta.'}
+    ]},
     {version:'8.6.0', date:'2026-12-01', headline:'La tarjeta de Ganancia de hoy se lee más fácil.', changes:[
         {type:'improve', title:'Ventas y egresos, bien a la vista', desc:'Debajo de la ganancia, las ventas y los egresos van cada uno en su pastilla, y la línea de operaciones queda en una sola línea más chica.'},
         {type:'improve', title:'Hoy arriba, la comparación abajo', desc:'En el detalle, el spread, las comisiones y los otros ingresos de hoy van arriba. Ayer, el mes y el promedio van abajo sobre un gris suave, y dicen de qué día y de qué mes son, y cuánto va hoy contra el promedio de 7 días.'}
