@@ -76,6 +76,28 @@
 .mini-datos b{margin-top:2px;font-size:15px;font-weight:700;font-stretch:84%;white-space:nowrap;overflow:hidden}
 .mini-datos small{margin-top:1px;font-size:11px;color:var(--tenue);line-height:1.25}
 
+/* v8.6.0 — La tarjeta de hoy, más fácil de leer:
+   · Ventas y Egresos en dos pastillas, para que el egreso no se pierda.
+   · La línea de operaciones más chica y en gris.
+   · En la grilla, lo de hoy arriba sobre blanco y la comparación (ayer, el
+     mes, el promedio) abajo sobre un gris suave, con cifras un poco menores.
+   · Otros ingresos en gris: no es ganancia, no compite con ella. */
+#inicioCuerpo .heroe .heroe-rot{font-weight:600;color:var(--tinta-2)}
+#inicioCuerpo .heroe .heroe-desglose{gap:6px;margin-top:10px}
+#inicioCuerpo .heroe .heroe-desglose>span{display:inline-flex;align-items:baseline;gap:5px;padding:4px 9px;border-radius:9px;background:var(--papel);font-size:13px;white-space:nowrap}
+#inicioCuerpo .heroe .heroe-desglose b{font-stretch:84%;font-variant-numeric:tabular-nums}
+#inicioCuerpo .heroe-ops{margin-top:8px;font-size:12px;line-height:1.4;color:var(--tenue)}
+#inicioCuerpo .hoy-grilla{margin-top:14px}
+#inicioCuerpo .hoy-grilla .mini-datos>div{padding:11px 10px 12px 16px}
+#inicioCuerpo .hoy-grilla .mini-datos>div+div{padding-left:12px}
+#inicioCuerpo .hoy-grilla .mini-datos b{font-size:17px;font-stretch:80%}
+#inicioCuerpo .hoy-grilla .mini-datos b.neutro{color:var(--tinta-2)}
+#inicioCuerpo .hoy-grilla .semana-pie{background:var(--papel-suave)}
+#inicioCuerpo .hoy-grilla .semana-pie>div{padding-top:9px;padding-bottom:10px}
+#inicioCuerpo .hoy-grilla .semana-pie b{font-size:15px}
+#inicioCuerpo .hoy-grilla .semana-pie>div+div{border-left-color:var(--borde)}
+#inicioCuerpo .hoy-grilla+.heroe-plegar{height:36px}
+
 /* Actividad del período */
 #inicioCuerpo .seccion{margin-top:22px}
 #inicioCuerpo .seccion-cab h2{font-size:17px}

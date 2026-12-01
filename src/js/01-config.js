@@ -26,7 +26,7 @@ const CONFIG = {
      * Antes de cada commit: subir APP_VERSION y agregar la entrada en CHANGELOG.
      * La versión la ve el usuario en Más y en Novedades.
      * ═══════════════════════════════════════════════════════════════════════ */
-    APP_VERSION: '8.5.3',
+    APP_VERSION: '8.6.0',
     EMAIL_DOMAIN: '@p2p-tracker.app',
     /* v8.0.0 — Cada cuenta se identifica con su sigla sobre su color; las que
        tienen logo (ver LOGOS, abajo) muestran el logo. Los colores se
@@ -301,6 +301,10 @@ _selftestWireCompression();
  * type: 'feature' | 'improve' | 'fix' | 'perf'
  */
 const CHANGELOG = [
+    {version:'8.6.0', date:'2026-12-01', headline:'La tarjeta de Ganancia de hoy se lee más fácil.', changes:[
+        {type:'improve', title:'Ventas y egresos, bien a la vista', desc:'Debajo de la ganancia, las ventas y los egresos van cada uno en su pastilla, y la línea de operaciones queda en una sola línea más chica.'},
+        {type:'improve', title:'Hoy arriba, la comparación abajo', desc:'En el detalle, el spread, las comisiones y los otros ingresos de hoy van arriba. Ayer, el mes y el promedio van abajo sobre un gris suave, y dicen de qué día y de qué mes son, y cuánto va hoy contra el promedio de 7 días.'}
+    ]},
     {version:'8.5.3', date:'2026-12-01', headline:'Los egresos en USDT dicen también cuánto son en pesos.', changes:[
         {type:'improve', title:'Egresos en USDT, en pesos', desc:'Debajo del monto en USDT aparece cuánto es en pesos: lo que te costaron esos USDT cuando los compraste. Se ve en Inicio, en Registro y en el calendario.'}
     ]},

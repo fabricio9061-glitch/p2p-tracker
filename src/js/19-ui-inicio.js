@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   §19 — INICIO (v8.0.2)
+   §19 — INICIO (v8.6.0)
    ═══════════════════════════════════════════════════════════════════════════
    Lo primero que se ve, compacto y práctico: la ganancia de hoy con la
    semana al lado, el spread, las comisiones y los otros ingresos de hoy, ayer,
@@ -92,12 +92,19 @@ function lineaOperaciones(a,vacio){
         '. <span class="nw">Operado '+dinero(operado,'UYU')+'.</span>'+
         (nU?' <span class="nw">Y '+nU+' en dólares.</span>':'');
 }
+/* v8.6.0 — Cuánto va hoy contra el promedio: "Hoy 54 % más", "Hoy 20 % menos" */
+function hoyContraPromedio(hoy,prom){
+    if(!(prom>0.005))return'por día';
+    const pct=Math.round((hoy-prom)/prom*100);
+    if(Math.abs(pct)<1)return'Hoy, igual';
+    return'Hoy '+Math.abs(pct).toLocaleString('es-UY')+' % '+(pct>0?'más':'menos');
+}
 /* El spread, las comisiones y los otros ingresos de un día */
 function fichasDelDia(a){
     return'<div class="mini-datos hoy-datos">'+
         ficha('Spread',a.spread!==null?dinero(a.spread,'UYU'):MENOS,a.spread!==null?claseSigno(a.spread):'','por USDT')+
         ficha('Comisiones',usdtTxt(a.comUsdt),'',dinero(a.comPesos,'UYU')+' en pesos')+
-        ficha('Otros ingresos',dinero(a.ingresos,'UYU',{signo:true}),'','no es ganancia')+'</div>';
+        ficha('Otros ingresos',dinero(a.ingresos,'UYU',{signo:true}),'neutro','no es ganancia')+'</div>';
 }
 
 function pintarInicio(){
@@ -151,11 +158,15 @@ function pintarInicio(){
     /* v8.0.2 — Dentro de la misma tarjeta: el spread, las comisiones y los
        otros ingresos de hoy (siempre los tres, aunque estén en cero), y abajo
        ayer, el mes y el promedio. Una grilla en vez de muchas cajitas. */
+    /* v8.6.0 — La fila de abajo (ayer, el mes y el promedio) va sobre un gris
+       muy suave para que se lea aparte de lo de hoy, y cada dato dice de qué
+       es: el día de ayer, el mes, y cuánto va hoy contra el promedio. */
+    const dAyer=fechaObj(ayer);
     html+='<div class="hoy-grilla" id="hoyGrilla">'+fichasDelDia(deHoy);
     html+='<div class="mini-datos semana-pie">'+
-        ficha('Ayer',dinero(gAyer,'UYU',{signo:true}),claseSigno(gAyer))+
-        ficha('Este mes',dinero(gMes,'UYU',{signo:true}),claseSigno(gMes))+
-        ficha('Prom. 7 días',dinero(prom7,'UYU',{signo:true}),claseSigno(prom7))+'</div></div>';
+        ficha('Ayer',dinero(gAyer,'UYU',{signo:true}),claseSigno(gAyer),mayus(DIAS_LARGO[dAyer.getDay()])+' '+dAyer.getDate())+
+        ficha('Este mes',dinero(gMes,'UYU',{signo:true}),claseSigno(gMes),mayus(nombreMes(mes).split(' ')[0]))+
+        ficha('Prom. 7 días',dinero(prom7,'UYU',{signo:true}),claseSigno(prom7),hoyContraPromedio(gHoy,prom7))+'</div></div>';
     /* v8.0.3 — Los dos bloques de abajo se pueden ocultar y mostrar */
     html+='<button type="button" class="heroe-plegar" data-a="heroe-detalle" aria-controls="hoyGrilla" aria-expanded="'+(!plegado)+'">'+
         '<span>'+(plegado?TXT_VER_DETALLE:TXT_OCULTAR_DETALLE)+'</span>'+ico('abajo')+'</button>';
