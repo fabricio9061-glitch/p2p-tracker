@@ -330,7 +330,7 @@ function revisarNegativos(cambios){
         const cuanto='−'+fmtMonto(Math.abs(p.valor),monedaDeCuenta(k));
         let texto;
         if(p.final)texto=nombreCuenta(k)+' quedaría en '+cuanto;
-        else{const w=_cuandoFue(p.ev&&p.ev.fecha,p.ev&&p.ev.hora);texto=nombreCuenta(k)+' habría quedado en '+cuanto+(w?' '+w:'')}
+        else{const w=_cuandoFue(p.ev&&p.ev.fecha,p.ev&&p.ev.hora),q=_queLoUso(p.ev,k);texto=nombreCuenta(k)+' habría quedado en '+cuanto+(w?' '+w:'')+(q?', '+q:'')}
         out.push({texto,cuenta:k,valor:p.valor,final:p.final});
     });
     const conDolares=Object.keys(monedas).length>1||!!monedas.USD||(D.operaciones||[]).some(o=>o&&o.moneda==='USD');
@@ -355,6 +355,19 @@ function revisarNegativos(cambios){
         out.push({texto,usdt:m,valor:-p.falta,final:!!p.alFinal});
     });
     return out;
+}
+/* v8.6.1 — Qué registro deja la cuenta sin plata, para que el aviso diga no
+   solo cuándo sino también en qué se usó: "con la compra de USDT", "con la
+   transferencia a BBVA". Al borrar un ingreso viejo es lo que hay que ir a
+   cambiar o borrar primero. */
+function _queLoUso(ev,cuenta){
+    if(!ev)return'';
+    if(ev.tipo==='compra')return'con la compra de USDT'+(esPagoDividido(ev)?' (pago dividido)':'');
+    if(ev.tipo==='venta')return'';
+    if(ev.tipoMovimiento==='egreso')return'con el egreso'+(ev.descripcion?' «'+ev.descripcion+'»':'');
+    if(ev.origen&&ev.origen===cuenta)return'con '+(ev.montoOrigen!==undefined?'la conversión':'la transferencia')+' a '+nombreCuenta(ev.destino);
+    if(ev.delta!==undefined&&ev.cuenta)return'con la corrección de saldo';
+    return'';
 }
 /* Respuesta de "no se puede" con los problemas, una línea cada uno */
 function _bloqueoNegativo(problemas,o){
@@ -774,11 +787,15 @@ function crearCuenta(d){
     let clave;
     do{clave=base.nombre+'_'+moneda+'_'+Date.now().toString(36)+Math.random().toString(36).slice(2,4)}while(AppState.datos.bancos[clave]);
     const ahora=new Date().toISOString();
-    AppState.datos.bancos[clave]={nombre:r.nombre,activo:true,saldo:0,saldoApertura:0,saldoAperturaTs:ahora,
+    /* v8.6.1 — El saldo inicial es el saldo de apertura: lo que había antes de
+       cualquier registro. Se cargaba como una corrección con la hora de hoy, y
+       entonces una compra o una transferencia de días anteriores pagada desde
+       esta cuenta no se podía cargar ("habría quedado en negativo"): para el
+       libro, esa plata recién aparecía hoy. */
+    AppState.datos.bancos[clave]={nombre:r.nombre,activo:true,saldo:saldo,saldoApertura:saldo,saldoAperturaTs:ahora,
         limiteDiarioUSD:0,limiteUsadoUSD:0,ultimoResetLimite:null,creada:ahora,
         limitePropio:false};   /* v8.2.0: usa el límite de la cuenta de siempre de su banco */
     confirmarCambios([{tipo:'update',entidad:'bancos',id:clave}]);
-    if(saldo>=0.005)corregirSaldo(clave,saldo,'Saldo inicial');
     return{ok:true,clave,nombre:r.nombre};
 }
 /* Cambiar el nombre. En las cuentas de siempre, dejarlo vacío o igual al del
