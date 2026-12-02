@@ -312,19 +312,62 @@ ACC['op-tipo']=t=>{
     const capa=capaDe(t),st=capa.st;
     if(st.tipo===t.dataset.tipo)return;
     st.tipo=t.dataset.tipo;
-    if(st.tipo==='venta')st.dividir=false;
+    if(st.tipo==='venta'){if(st.dividirAuto)st.cuenta=st.cuentaAntesAuto||st.cuenta;st.dividir=false;st.dividirAuto=false;st.reparto=[]}
     if(!st.cuentaTocada)st.cuenta=cuentaInicial(st.tipo,bancosActivos());
     if(!st.tasaTocada){
         const mon=opMoneda(st),t0=tasasRecientesDe(st.tipo,mon,1)[0];
         q(capa.cont,'tasa').value=t0?fmtTasa(t0,mon):'';
     }
-    limpiarError(capa);opPintarTodo(capa);
+    limpiarError(capa);
+    if(!opAutoDividir(capa))opPintarTodo(capa);
 };
+/* v8.7.0 — Si lo que pagás no entra en la cuenta elegida, ni en ninguna otra
+   sola, pero sí sumando varias, el pago se divide solo: primero la cuenta
+   elegida con todo lo que tiene, después las que más tienen, y la última paga
+   lo que falta. Si el monto vuelve a entrar en la cuenta elegida, se deshace.
+   Si tocaste el reparto o apagaste "Dividir el pago" a mano, no se mete más.
+   Si ni sumando todas alcanza, queda el aviso de siempre. */
+function opRepartoAuto(cuenta,lista,total){
+    const conSaldo=lista.filter(n=>saldoDe(n)>0.004);
+    if(conSaldo.some(n=>saldoDe(n)>=total-0.004))return null;   /* alcanza con una sola */
+    const orden=[cuenta,...conSaldo.filter(n=>n!==cuenta).sort((a,b)=>saldoDe(b)-saldoDe(a))].filter(n=>conSaldo.includes(n));
+    const rep=[];let falta=total;
+    for(const n of orden){
+        if(falta<=0.004)break;
+        const m=roundMoney(Math.min(saldoDe(n),falta));
+        rep.push({banco:n,monto:m});falta=roundMoney(falta-m);
+    }
+    if(falta>0.004||rep.length<2)return null;                    /* ni sumando todas alcanza */
+    return rep;
+}
+function opAutoDividir(capa){
+    const st=capa.st;
+    if(capa.viejo||st.tipo!=='compra'||st.dividirManual)return false;
+    const v=opLeer(capa),total=roundMoney(v.monto+v.cb);
+    if(st.dividir&&!st.dividirAuto)return false;
+    const cuenta=st.dividir?st.cuentaAntesAuto:st.cuenta;
+    if(!cuenta)return false;
+    const lista=bancosActivos().filter(n=>monedaDeCuenta(n)===v.mon);
+    const rep=v.monto>0?opRepartoAuto(cuenta,lista,total):null;
+    if(rep){
+        if(!st.dividir)st.cuentaAntesAuto=cuenta;
+        st.dividir=true;st.dividirAuto=true;st.reparto=rep;
+        opPintarTodo(capa);return true;
+    }
+    if(st.dividir){
+        st.dividir=false;st.dividirAuto=false;st.cuenta=cuenta;st.reparto=[];
+        opPintarTodo(capa);return true;
+    }
+    return false;
+}
 ENT['op-calc']=el=>{
     const capa=capaDe(el);if(!capa)return;
     limpiarError(capa);
     /* El monto cambia qué cuentas alcanzan: se redibujan las tarjetas */
-    if(el.dataset.r==='monto'||el.dataset.r==='cb')opPintarCuentas(capa);
+    if(el.dataset.r==='monto'||el.dataset.r==='cb'){
+        if(opAutoDividir(capa))return;                            /* ya se redibujó todo */
+        opPintarCuentas(capa);
+    }
     opCalcular(capa);
 };
 ENT['op-tasa']=el=>{const capa=capaDe(el);if(!capa)return;capa.st.tasaTocada=true;limpiarError(capa);opCalcular(capa)};
@@ -356,6 +399,7 @@ ACC['op-cuenta']=t=>{
 };
 ACC['op-dividir']=t=>{
     const capa=capaDe(t),st=capa.st,v=opLeer(capa);
+    st.dividirManual=true;st.dividirAuto=false;
     if(st.dividir){
         st.dividir=false;st.cuenta=(st.reparto[0]||{}).banco||st.cuenta;st.reparto=[];
     }else{
@@ -371,6 +415,7 @@ ACC['op-dividir']=t=>{
 };
 ACC['op-rep-agregar']=t=>{
     const capa=capaDe(t),st=capa.st,v=opLeer(capa);
+    st.dividirAuto=false;st.dividirManual=true;
     const lista=bancosActivos().filter(n=>monedaDeCuenta(n)===v.mon&&!st.reparto.some(r=>r.banco===n));
     if(!lista.length)return;
     /* La nueva va antes de la última, que sigue pagando el resto */
@@ -379,17 +424,20 @@ ACC['op-rep-agregar']=t=>{
 };
 ACC['op-rep-quitar']=t=>{
     const capa=capaDe(t),st=capa.st;
+    st.dividirAuto=false;st.dividirManual=true;
     if(st.reparto.length<=2)return;
     st.reparto.splice(Number(t.dataset.i),1);
     opPintarCuentas(capa);opCalcular(capa);
 };
 ENT['op-rep-cuenta']=el=>{
     const capa=capaDe(el);if(!capa)return;
+    capa.st.dividirAuto=false;capa.st.dividirManual=true;
     capa.st.reparto[Number(el.dataset.i)].banco=el.value;
     limpiarError(capa);opPintarCuentas(capa);opCalcular(capa);
 };
 ENT['op-rep-monto']=el=>{
     const capa=capaDe(el);if(!capa)return;
+    capa.st.dividirAuto=false;capa.st.dividirManual=true;
     const r=capa.st.reparto[Number(el.dataset.i)];
     r.monto=roundMoney(parseMonto(el.value));r.txt=el.value;
     limpiarError(capa);opCalcular(capa);
