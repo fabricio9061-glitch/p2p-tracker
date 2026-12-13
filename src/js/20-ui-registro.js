@@ -470,6 +470,17 @@ function htmlDetalle(ent,rec,o){
             b+=dato('No es gasto',fmt(comp),{chico:rec.compensado>0&&rec.descripcion?'se compensa con lo que entró en '+escHtml(nombreCat(rec.descripcion)):'devolución del préstamo'});
             b+=dato('Gasto',fmt(roundMoney(Math.max(0,(Number(rec.monto)||0)-comp))));
         }
+        /* v8.8.0 — Un ingreso que devuelve egresos de su categoría */
+        if(tipo==='ingreso'&&!elim&&(Number(rec.reembolso)||0)>0){
+            const monP=cuenta==='USDT'?'USDT':monedaDeCuenta(cuenta);
+            const fmt=x=>monP==='USDT'?usdtTxt(x):dinero(x,monP);
+            b+=dato('Devuelve lo gastado',fmt(rec.reembolso),{chico:'en '+escHtml(nombreCat(rec.descripcion))+': esos egresos dejan de ser gasto'});
+            const sob=Number(rec.sobrante)||0;
+            if(sob>0){
+                const a=aporteAGanancia('movimientos',rec),g=a?a.v:0;
+                b+=dato('Ganancia','<span class="cifra">'+dinero(g,'UYU',{signo:true})+'</span>',{fila:'total',clase:claseSigno(g),chico:'lo que entró de más'});
+            }
+        }
         if(cuenta==='USDT'&&tipo==='egreso'&&!elim&&rec.valorUYU>0){
             b+=dato('Te habían costado',dinero(rec.valorUYU,'UYU'));
             const salio=(Array.isArray(rec.consumedLots)?rec.consumedLots:[]).reduce((s,x)=>s+(Number(x.amount)||0),0);

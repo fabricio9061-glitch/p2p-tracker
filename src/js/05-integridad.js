@@ -598,7 +598,11 @@ function _montoEnUSDLimite(bancoNombre,monto){
      egresos       los gastos (los de USDT, a lo que costaron esos USDT). v8.5.0 —
                    En una categoría que se compensa (Préstamo, Empresa) un egreso
                    primero descuenta lo que entró con esa categoría; solo lo que
-                   pasa de eso es gasto (los intereses, por ejemplo).
+                   pasa de eso es gasto (los intereses, por ejemplo). v8.8.0 —
+                   Y al revés: lo que entra después con la misma categoría
+                   (un reembolso) descuenta esos egresos.
+     reembolsos    v8.8.0 — si un reembolso trae más de lo que se gastó con esa
+                   categoría (y no es una que se compensa), lo de más es ganancia.
      ganados       v8.4.0 — USDT que se ganaron sin comprarlos (apuestas,
                    premios): cuentan el día que entran, a la tasa de la última
                    compra de ese momento. Al venderlos solo cuenta el spread.
@@ -609,7 +613,7 @@ function _montoEnUSDLimite(bancoNombre,monto){
    Los ingresos, las transferencias en sí y las conversiones no son ganancia.
    Lo que está en una cuenta en dólares se pasa a pesos a la última tasa de
    compra, como siempre se hizo con los egresos. */
-const PARTES_GANANCIA=['ventas','ganados','comisiones','egresos','correcciones'];
+const PARTES_GANANCIA=['ventas','ganados','comisiones','egresos','reembolsos','correcciones'];
 function esSaldoInicial(aj){return/^saldo inicial$/i.test(String(aj&&aj.motivo||'').trim())}
 function _aPesos(v,cuenta){
     return monedaDeCuenta(cuenta)==='USD'?roundMoney(v*(AppState.datos.ultimaTasaCompra||1)):roundMoney(v);
@@ -624,6 +628,12 @@ function aporteAGanancia(ent,r){
     }
     if(ent==='movimientos'){
         if(r.tipoMovimiento==='ingreso'){
+            /* v8.8.0 — Lo que entró de más al devolver un egreso es ganancia */
+            const sob=Number(r.sobrante)||0,mt=Number(r.monto)||0;
+            if(sob>=0.005&&mt>0&&!r.ganado){
+                const v=roundMoney(movimientoValorUYU(r)*Math.min(sob,mt)/mt);
+                return v>=0.005?{parte:'reembolsos',v}:null;
+            }
             if(!(r.ganado&&r.tipoCuenta==='usdt'))return null;
             const v=roundMoney(Number(r.valorUYU)||0);
             return v>=0.005?{parte:'ganados',v}:null;
@@ -646,7 +656,7 @@ function aporteAGanancia(ent,r){
 }
 /* Suma las partes de una lista de {ent, rec}. neta es en pesos; dolares, aparte. */
 function sumarGanancia(lista){
-    const t={ventas:0,ganados:0,comisiones:0,egresos:0,correcciones:0,dolares:0,neta:0,hay:false,hayDolares:false};
+    const t={ventas:0,ganados:0,comisiones:0,egresos:0,reembolsos:0,correcciones:0,dolares:0,neta:0,hay:false,hayDolares:false};
     (lista||[]).forEach(x=>{
         const a=aporteAGanancia(x.ent,x.rec);if(!a)return;
         t[a.parte]=roundMoney(t[a.parte]+a.v);
@@ -695,22 +705,55 @@ function marcarCompensada(nombre,si){
     if(typeof recalcularLotesYGanancias==='function')recalcularLotesYGanancias();
 }
 /* Recorre los movimientos en orden y anota en cada egreso cuánto se compensó.
+   v8.8.0 — También al revés: si primero sale plata con una categoría y después
+   entra con la misma (un hotel que devuelve lo cobrado), lo que entra descuenta
+   esos egresos, los más viejos primero, y deja de ser gasto. Vale para
+   cualquier categoría. En el ingreso queda anotado cuánto devolvió (reembolso)
+   y, si entró más de lo que se había gastado, el resto: en una categoría que
+   se compensa queda pendiente como siempre; en las demás es ganancia (sobrante).
    Devuelve lo que queda pendiente: {raíz de la categoría: {moneda: monto}} */
 function recalcularCompensaciones(){
-    const cs=claveCompensadas(),pend={};
+    const cs=claveCompensadas(),pend={},abiertos={};
     const movs=(AppState.datos.movimientos||[]).filter(m=>m)
         .map(m=>({m,k:String(m.fecha||'')+String(m.hora||'00:00'),n:Number(m.id)||0}))
         .sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:a.n-b.n);
     movs.forEach(({m})=>{
+        delete m.compensado;delete m.reembolso;delete m.sobrante;
         const k=m.descripcion?raizCategoria(m.descripcion):'';
-        if(!k||!cs.has(k)||m.ganado){delete m.compensado;return}
-        const mon=_monedaMov(m),p=pend[k]||(pend[k]={}),monto=Number(m.monto)||0;
-        if(m.tipoMovimiento==='ingreso'){p[mon]=roundMoney((p[mon]||0)+monto);delete m.compensado;return}
-        const c=roundMoney(Math.min(p[mon]||0,monto));
-        p[mon]=roundMoney((p[mon]||0)-c);
-        if(c>=0.005)m.compensado=c;else delete m.compensado;
+        if(!k||m.ganado)return;
+        const comp=cs.has(k),mon=_monedaMov(m),monto=Number(m.monto)||0;
+        const p=pend[k]||(pend[k]={}),ab=(abiertos[k]||(abiertos[k]={}))[mon]||(abiertos[k][mon]=[]);
+        if(m.tipoMovimiento==='ingreso'){
+            let x=monto,dev=0;
+            while(x>=0.005&&ab.length){
+                const e=ab[0],d=roundMoney(Math.min(x,e.resto));
+                e.m.compensado=roundMoney((Number(e.m.compensado)||0)+d);
+                e.resto=roundMoney(e.resto-d);x=roundMoney(x-d);dev=roundMoney(dev+d);
+                if(e.resto<0.005)ab.shift();
+            }
+            if(dev>=0.005)m.reembolso=dev;
+            if(x>=0.005){
+                if(comp)p[mon]=roundMoney((p[mon]||0)+x);
+                else if(dev>=0.005)m.sobrante=x;
+            }
+            return;
+        }
+        const c=comp?roundMoney(Math.min(p[mon]||0,monto)):0;
+        if(c>=0.005){p[mon]=roundMoney((p[mon]||0)-c);m.compensado=c}
+        const resto=roundMoney(monto-c);
+        if(resto>=0.005)ab.push({m,resto});
     });
     return pend;
+}
+/* v8.8.0 — Cuánto de lo que salió con una categoría (en una moneda) todavía
+   no volvió: lo que un ingreso nuevo con esa categoría devolvería. */
+function egresosSinDevolver(cat,mon){
+    const k=raizCategoria(cat);let t=0;
+    (AppState.datos.movimientos||[]).forEach(m=>{
+        if(!m||m.ganado||m.tipoMovimiento!=='egreso'||!m.descripcion||raizCategoria(m.descripcion)!==k||_monedaMov(m)!==mon)return;
+        t=roundMoney(t+Math.max(0,(Number(m.monto)||0)-(Number(m.compensado)||0)));
+    });
+    return t;
 }
 
 function movimientoValorUYU(m,tasaFallback){

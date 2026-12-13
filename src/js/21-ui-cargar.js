@@ -643,13 +643,27 @@ ACC['mv-ganado']=t=>{const capa=capaDe(t);capa.st.ganado=!capa.st.ganado;limpiar
 function mvNotaCompensada(capa,v){
     const st=capa.st,el=q(capa.cont,'nota-comp');
     const cat=st.nuevaCat?categoriaCanonica(st.desc):st.desc;
-    if(!cat||!esCompensada(cat)||!st.cuenta||(st.tipo==='ingreso'&&st.cuenta==='USDT'&&st.ganado)){el.classList.add('hidden');return}
+    if(!cat||!st.cuenta||(st.tipo==='ingreso'&&st.cuenta==='USDT'&&st.ganado)){el.classList.add('hidden');return}
+    const comp=esCompensada(cat),mon=st.cuenta==='USDT'?'USDT':monedaDeCuenta(st.cuenta);
+    /* v8.8.0 — Un ingreso con la categoría de egresos que no volvieron es un reembolso */
+    let sinDev=0;
+    if(st.tipo==='ingreso'){
+        sinDev=egresosSinDevolver(cat,mon);
+        const vj=capa.viejo;
+        if(vj&&vj.tipoMovimiento==='ingreso'&&vj.descripcion&&raizCategoria(vj.descripcion)===raizCategoria(cat)&&_monedaMov(vj)===mon)sinDev=roundMoney(sinDev+(Number(vj.reembolso)||0));
+    }
+    if(!comp&&sinDev<0.005){el.classList.add('hidden');return}
     v=v||mvLeer(capa);
-    const nom=nombreCat(cat),mon=st.cuenta==='USDT'?'USDT':monedaDeCuenta(st.cuenta);
+    const nom=nombreCat(cat);
     const fmt=x=>mon==='USDT'?usdtTxt(x):dinero(x,mon);
     let txt;
-    if(st.tipo==='ingreso')txt=nom+' se compensa: esto no es ganancia, y cuando salga con '+nom+' tampoco va a ser gasto.';
-    else{
+    if(st.tipo==='ingreso'){
+        if(sinDev>=0.005){
+            const dev=Math.min(sinDev,v.monto||0),resto=roundMoney((v.monto||0)-dev);
+            txt='Salieron '+fmt(sinDev)+' con '+nom+' que todavía no volvieron. Esto los devuelve'+(v.monto>0?' ('+fmt(dev)+')':'')+' y dejan de ser gasto.'+
+                (resto>=0.005?(comp?' Lo demás queda pendiente para cuando salga con '+nom+'.':' Lo que entra de más ('+fmt(resto)+') es ganancia.'):'');
+        }else txt=nom+' se compensa: esto no es ganancia, y cuando salga con '+nom+' tampoco va a ser gasto.';
+    }else{
         const pend=recalcularCompensaciones(),k=raizCategoria(cat);
         let hay=((pend[k]||{})[mon])||0;
         const vj=capa.viejo;

@@ -26,7 +26,7 @@ const CONFIG = {
      * Antes de cada commit: subir APP_VERSION y agregar la entrada en CHANGELOG.
      * La versión la ve el usuario en Más y en Novedades.
      * ═══════════════════════════════════════════════════════════════════════ */
-    APP_VERSION: '8.7.0',
+    APP_VERSION: '8.8.0',
     EMAIL_DOMAIN: '@p2p-tracker.app',
     /* v8.0.0 — Cada cuenta se identifica con su sigla sobre su color; las que
        tienen logo (ver LOGOS, abajo) muestran el logo. Los colores se
@@ -301,6 +301,10 @@ _selftestWireCompression();
  * type: 'feature' | 'improve' | 'fix' | 'perf'
  */
 const CHANGELOG = [
+    {version:'8.8.0', date:'2026-12-13', headline:'Si te devuelven un gasto, deja de ser gasto.', changes:[
+        {type:'feature', title:'Reembolsos', desc:'Si cargaste un egreso con una categoría (por ejemplo, Hotel) y después entra plata con la misma categoría, ese ingreso devuelve el egreso: deja de contar como gasto. Si entró más de lo que se había gastado (una compensación), lo de más es ganancia y aparece como Reembolsos. Un ingreso sin egresos antes en su categoría sigue sin ser ganancia.'},
+        {type:'fix', title:'Categorías que se compensan, también al revés', desc:'En Empresa, Préstamo y las demás que se compensan, si primero sale la plata y después entra, el ingreso ahora compensa ese egreso. Antes solo funcionaba si entraba primero.'}
+    ]},
     {version:'8.7.0', date:'2026-12-02', headline:'Si una cuenta no alcanza para la compra, el pago se divide solo.', changes:[
         {type:'feature', title:'Dividir el pago, automático', desc:'Si lo que pagás no entra en la cuenta elegida ni en ninguna otra sola, pero sí sumando varias, se activa "Dividir el pago": primero la cuenta elegida con todo lo que tiene, y lo que falta sale de las otras. Podés cambiar el reparto o apagarlo. Si ni sumando todas alcanza, sigue el aviso de siempre.'}
     ]},
