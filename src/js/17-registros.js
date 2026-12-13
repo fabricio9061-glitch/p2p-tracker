@@ -493,7 +493,7 @@ function _terminar(entidad,viejo,nuevo,extra){
     return{ok:true,id:nuevo.id,entidad};
 }
 function _limpiarParaGuardar(rec){
-    delete rec._syncState;delete rec.consumedLots;delete rec.costoUsdt;delete rec.compensado;
+    delete rec._syncState;delete rec.consumedLots;delete rec.costoUsdt;delete rec.compensado;delete rec.reembolso;delete rec.sobrante;
     return rec;
 }
 

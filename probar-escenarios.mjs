@@ -285,6 +285,37 @@ caso('Préstamo (categoría compensada) y su devolución: borrar el préstamo de
     p(borrar('movimientos', prestamo), true);
     igual(m().compensado || 0, 0, 'Sin préstamo, la devolución ya no se compensa');
 });
+caso('Reembolso: un egreso de Hotel y después entra más con Hotel, el resto es ganancia', (app, p) => {
+    base(app, p);
+    const e = p(eg('Santander', 2000, '2026-11-22', '02:25', 'Hotel'), true);
+    const i = p(ig('Santander', 2169, '2026-11-24', '11:28', 'Hotel'), true);
+    const m = id => app.AppState.datos.movimientos.find(x => x.id === id);
+    igual(m(e.id).compensado || 0, 2000, 'El egreso queda devuelto');
+    igual(m(i.id).reembolso || 0, 2000, 'El ingreso devuelve el egreso');
+    const g = app.sumarGanancia(app.registrosParaGanancia().filter(x => x.ent === 'movimientos'));
+    igual(g.egresos, 0, 'El hotel ya no es gasto'); igual(g.reembolsos, 169, 'Lo de más es ganancia'); igual(g.neta, 169, 'Neta');
+    p(borrar('movimientos', i), true);
+    igual(m(e.id).compensado || 0, 0, 'Sin el reembolso vuelve a ser gasto');
+});
+caso('Reembolso parcial y sin egresos previos no es ganancia', (app, p) => {
+    base(app, p);
+    p(ig('Santander', 500, '2026-11-21', '09:00', 'Taxi'), true);
+    const e = p(eg('Santander', 1000, '2026-11-22', '10:00', 'Taxi'), true);
+    p(ig('Santander', 300, '2026-11-23', '10:00', 'Taxi'), true);
+    const g = app.sumarGanancia(app.registrosParaGanancia().filter(x => x.ent === 'movimientos'));
+    igual(g.egresos, -700, 'Solo se devolvió 300'); igual(g.reembolsos, 0, 'Nada de más');
+});
+caso('Categoría compensada al revés: primero sale y después entra', (app, p) => {
+    base(app, p);
+    const e = p(eg('Santander', 3000, '2026-11-22', '10:00', 'Empresa'), true);
+    p(ig('Santander', 5000, '2026-11-23', '10:00', 'Empresa'), true);
+    const e2 = p(eg('Santander', 1500, '2026-11-24', '10:00', 'Empresa'), true);
+    const m = id => app.AppState.datos.movimientos.find(x => x.id === id);
+    igual(m(e.id).compensado || 0, 3000, 'El primer egreso se compensa con lo que entró después');
+    igual(m(e2.id).compensado || 0, 1500, 'El resto sigue pendiente para el siguiente');
+    const g = app.sumarGanancia(app.registrosParaGanancia().filter(x => x.ent === 'movimientos'));
+    igual(g.reembolsos, 0, 'En una compensada lo de más no es ganancia'); igual(g.egresos, 0, 'Sin gasto');
+});
 caso('Corrección de saldo y después borrar el préstamo: se frena', (app, p) => {
     const { prestamo } = base(app, p);
     p(venta('Santander', 82000, 41, '2026-11-22', '10:00'), true);
