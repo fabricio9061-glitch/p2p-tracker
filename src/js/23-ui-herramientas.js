@@ -82,7 +82,7 @@ function resumenMes(mes,ops,movs,trs,ajs){
     (movs||[]).forEach(m=>{
         if(!delMes(m)||m.tipoMovimiento!=='egreso')return;
         const i=(parseInt(m.fecha.slice(8,10),10)||1)-1;
-        const v=movimientoValorUYU(m);
+        const v=gastoDeEgreso(m);if(!(v>=0.005))return; /* v8.8.1 — sin lo compensado */
         const k=m.descripcion?tagKey(m.descripcion):'';
         if(!cats[k])cats[k]={nombre:m.descripcion||'sin categoría',total:0,n:0};
         cats[k].total=roundMoney(cats[k].total+v);cats[k].n++;
@@ -295,19 +295,22 @@ function rankingCategorias(){
     const tot={};
     (AppState.datos.movimientos||[]).forEach(m=>{
         if(!m||m.tipoMovimiento!=='egreso'||!m.descripcion)return;
-        const k=tagKey(m.descripcion);tot[k]=(tot[k]||0)+movimientoValorUYU(m);
+        const k=tagKey(m.descripcion);tot[k]=(tot[k]||0)+gastoDeEgreso(m);
     });
     const orden={};Object.keys(tot).sort((a,b)=>tot[b]-tot[a]).forEach((k,i)=>{orden[k]=i});
     _rankingCats={clave,orden};
     return orden;
 }
-/* Los egresos entre dos fechas (incluidas), por categoría y de mayor a menor */
+/* Los egresos entre dos fechas (incluidas), por categoría y de mayor a menor.
+   v8.8.1 — Solo lo que es gasto: lo compensado (Préstamo, Empresa) o devuelto
+   con un reembolso no cuenta. Un egreso compensado entero no aparece. */
 function egresosPorCategoria(desde,hasta,movs){
     const cats={};let total=0;
     (movs||AppState.datos.movimientos||[]).forEach(m=>{
         if(!m||m.tipoMovimiento!=='egreso')return;
         const f=String(m.fecha||'');if(f<desde||f>hasta)return;
-        const v=movimientoValorUYU(m),k=m.descripcion?tagKey(m.descripcion):'';
+        const v=gastoDeEgreso(m);if(!(v>=0.005))return;
+        const k=m.descripcion?tagKey(m.descripcion):'';
         if(!cats[k])cats[k]={k,nombre:m.descripcion||'',total:0,n:0};
         cats[k].total=roundMoney(cats[k].total+v);cats[k].n++;total=roundMoney(total+v);
     });

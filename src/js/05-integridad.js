@@ -638,9 +638,7 @@ function aporteAGanancia(ent,r){
             const v=roundMoney(Number(r.valorUYU)||0);
             return v>=0.005?{parte:'ganados',v}:null;
         }
-        const valor=movimientoValorUYU(r),monto=Number(r.monto)||0;
-        const comp=Math.min(Math.max(Number(r.compensado)||0,Number(r.prestamo)||0,0),monto);
-        const gasto=comp>0&&monto>0?roundMoney(valor*(monto-comp)/monto):valor;
+        const gasto=gastoDeEgreso(r);
         return Math.abs(gasto)>=0.005?{parte:'egresos',v:-gasto}:null;
     }
     if(ent==='transferencias'){
@@ -655,6 +653,13 @@ function aporteAGanancia(ent,r){
     return null;
 }
 /* Suma las partes de una lista de {ent, rec}. neta es en pesos; dolares, aparte. */
+/* v8.8.1 — Cuánto de un egreso es gasto, en pesos: sin lo que se compensó
+   (categorías que se compensan, reembolsos) */
+function gastoDeEgreso(r){
+    const valor=movimientoValorUYU(r),monto=Number(r.monto)||0;
+    const comp=Math.min(Math.max(Number(r.compensado)||0,Number(r.prestamo)||0,0),monto);
+    return comp>0&&monto>0?roundMoney(valor*(monto-comp)/monto):valor;
+}
 function sumarGanancia(lista){
     const t={ventas:0,ganados:0,comisiones:0,egresos:0,reembolsos:0,correcciones:0,dolares:0,neta:0,hay:false,hayDolares:false};
     (lista||[]).forEach(x=>{
@@ -711,9 +716,12 @@ function marcarCompensada(nombre,si){
    cualquier categoría. En el ingreso queda anotado cuánto devolvió (reembolso)
    y, si entró más de lo que se había gastado, el resto: en una categoría que
    se compensa queda pendiente como siempre; en las demás es ganancia (sobrante).
+   v8.8.1 — Ese sobrante también queda a favor de la categoría: si después
+   sale plata otra vez con ella, primero se descuenta de ahí (el sobrante
+   baja y deja de ser ganancia) y solo lo que pasa es gasto.
    Devuelve lo que queda pendiente: {raíz de la categoría: {moneda: monto}} */
 function recalcularCompensaciones(){
-    const cs=claveCompensadas(),pend={},abiertos={};
+    const cs=claveCompensadas(),pend={},abiertos={},afavor={};
     const movs=(AppState.datos.movimientos||[]).filter(m=>m)
         .map(m=>({m,k:String(m.fecha||'')+String(m.hora||'00:00'),n:Number(m.id)||0}))
         .sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:a.n-b.n);
@@ -723,6 +731,7 @@ function recalcularCompensaciones(){
         if(!k||m.ganado)return;
         const comp=cs.has(k),mon=_monedaMov(m),monto=Number(m.monto)||0;
         const p=pend[k]||(pend[k]={}),ab=(abiertos[k]||(abiertos[k]={}))[mon]||(abiertos[k][mon]=[]);
+        const af=(afavor[k]||(afavor[k]={}))[mon]||(afavor[k][mon]=[]);
         if(m.tipoMovimiento==='ingreso'){
             let x=monto,dev=0;
             while(x>=0.005&&ab.length){
@@ -734,16 +743,34 @@ function recalcularCompensaciones(){
             if(dev>=0.005)m.reembolso=dev;
             if(x>=0.005){
                 if(comp)p[mon]=roundMoney((p[mon]||0)+x);
-                else if(dev>=0.005)m.sobrante=x;
+                else if(dev>=0.005){m.sobrante=x;af.push({m,resto:x})}
             }
             return;
         }
-        const c=comp?roundMoney(Math.min(p[mon]||0,monto)):0;
-        if(c>=0.005){p[mon]=roundMoney((p[mon]||0)-c);m.compensado=c}
+        let c=0;
+        if(comp){c=roundMoney(Math.min(p[mon]||0,monto));p[mon]=roundMoney((p[mon]||0)-c)}
+        else while(af.length&&monto-c>=0.005){
+            const e=af[0],d=roundMoney(Math.min(e.resto,monto-c));
+            e.resto=roundMoney(e.resto-d);c=roundMoney(c+d);
+            const s=roundMoney((Number(e.m.sobrante)||0)-d);
+            if(s>=0.005)e.m.sobrante=s;else delete e.m.sobrante;
+            if(e.resto<0.005)af.shift();
+        }
+        if(c>=0.005)m.compensado=c;
         const resto=roundMoney(monto-c);
         if(resto>=0.005)ab.push({m,resto});
     });
     return pend;
+}
+/* v8.8.1 — Lo que entró de más con una categoría (sobrante de un reembolso)
+   y todavía no se usó: lo que un egreso nuevo con esa categoría descuenta. */
+function sobranteAFavor(cat,mon){
+    const k=raizCategoria(cat);let t=0;
+    (AppState.datos.movimientos||[]).forEach(m=>{
+        if(!m||m.tipoMovimiento!=='ingreso'||!m.descripcion||raizCategoria(m.descripcion)!==k||_monedaMov(m)!==mon)return;
+        t=roundMoney(t+(Number(m.sobrante)||0));
+    });
+    return t;
 }
 /* v8.8.0 — Cuánto de lo que salió con una categoría (en una moneda) todavía
    no volvió: lo que un ingreso nuevo con esa categoría devolvería. */

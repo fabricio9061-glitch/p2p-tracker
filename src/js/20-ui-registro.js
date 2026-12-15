@@ -475,7 +475,9 @@ function htmlDetalle(ent,rec,o){
             const monP=cuenta==='USDT'?'USDT':monedaDeCuenta(cuenta);
             const fmt=x=>monP==='USDT'?usdtTxt(x):dinero(x,monP);
             b+=dato('Devuelve lo gastado',fmt(rec.reembolso),{chico:'en '+escHtml(nombreCat(rec.descripcion))+': esos egresos dejan de ser gasto'});
-            const sob=Number(rec.sobrante)||0;
+            const sob=Number(rec.sobrante)||0,usado=roundMoney((Number(rec.monto)||0)-(Number(rec.reembolso)||0)-sob);
+            /* v8.8.1 — Lo de más que ya se descontó de egresos posteriores */
+            if(usado>=0.005)b+=dato('Usado en egresos después',fmt(usado),{chico:'lo de más se descontó de lo que salió después con '+escHtml(nombreCat(rec.descripcion))});
             if(sob>0){
                 const a=aporteAGanancia('movimientos',rec),g=a?a.v:0;
                 b+=dato('Ganancia','<span class="cifra">'+dinero(g,'UYU',{signo:true})+'</span>',{fila:'total',clase:claseSigno(g),chico:'lo que entró de más'});
