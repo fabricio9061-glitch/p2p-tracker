@@ -297,6 +297,27 @@ caso('Reembolso: un egreso de Hotel y después entra más con Hotel, el resto es
     p(borrar('movimientos', i), true);
     igual(m(e.id).compensado || 0, 0, 'Sin el reembolso vuelve a ser gasto');
 });
+caso('Después del reembolso sale otra vez con Hotel: primero se usa lo de más', (app, p) => {
+    base(app, p);
+    p(eg('Santander', 2000, '2026-11-22', '02:25', 'Hotel'), true);
+    const i = p(ig('Santander', 2169, '2026-11-24', '11:28', 'Hotel'), true);
+    const e2 = p(eg('Santander', 888, '2026-11-25', '10:00', 'Hotel'), true);
+    const m = id => app.AppState.datos.movimientos.find(x => x.id === id);
+    igual(m(e2.id).compensado || 0, 169, 'El egreso nuevo usa los 169 a favor');
+    igual(m(i.id).sobrante || 0, 0, 'Ya no queda sobrante');
+    const g = app.sumarGanancia(app.registrosParaGanancia().filter(x => x.ent === 'movimientos'));
+    igual(g.reembolsos, 0, 'Sin ganancia por reembolso'); igual(g.egresos, -719, 'Gasto neto de Hotel'); igual(g.neta, -719, 'Neta');
+    const ec = app.egresosPorCategoria('2026-11-01', '2026-11-30');
+    igual(ec.total, 719, 'Egresos por categoría sin lo devuelto');
+    p(borrar('movimientos', e2), true);
+    igual(m(i.id).sobrante || 0, 169, 'Sin el egreso nuevo vuelve el sobrante');
+});
+caso('Egresos por categoría no cuenta lo compensado de Préstamo', (app, p) => {
+    base(app, p);
+    p(eg('Santander', 5000, '2026-11-25', '10:00', 'Préstamo'), true);
+    const ec = app.egresosPorCategoria('2026-11-01', '2026-11-30');
+    igual(ec.total, 0, 'La devolución del préstamo no es gasto');
+});
 caso('Reembolso parcial y sin egresos previos no es ganancia', (app, p) => {
     base(app, p);
     p(ig('Santander', 500, '2026-11-21', '09:00', 'Taxi'), true);

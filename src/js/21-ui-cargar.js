@@ -646,13 +646,19 @@ function mvNotaCompensada(capa,v){
     if(!cat||!st.cuenta||(st.tipo==='ingreso'&&st.cuenta==='USDT'&&st.ganado)){el.classList.add('hidden');return}
     const comp=esCompensada(cat),mon=st.cuenta==='USDT'?'USDT':monedaDeCuenta(st.cuenta);
     /* v8.8.0 — Un ingreso con la categoría de egresos que no volvieron es un reembolso */
-    let sinDev=0;
+    let sinDev=0,aFavor=0;
+    /* v8.8.1 — Un egreso con una categoría a la que le quedó un sobrante a favor */
+    if(st.tipo==='egreso'&&!comp){
+        aFavor=sobranteAFavor(cat,mon);
+        const vj=capa.viejo;
+        if(vj&&vj.tipoMovimiento==='egreso'&&vj.descripcion&&raizCategoria(vj.descripcion)===raizCategoria(cat)&&_monedaMov(vj)===mon)aFavor=roundMoney(aFavor+(Number(vj.compensado)||0));
+    }
     if(st.tipo==='ingreso'){
         sinDev=egresosSinDevolver(cat,mon);
         const vj=capa.viejo;
         if(vj&&vj.tipoMovimiento==='ingreso'&&vj.descripcion&&raizCategoria(vj.descripcion)===raizCategoria(cat)&&_monedaMov(vj)===mon)sinDev=roundMoney(sinDev+(Number(vj.reembolso)||0));
     }
-    if(!comp&&sinDev<0.005){el.classList.add('hidden');return}
+    if(!comp&&sinDev<0.005&&aFavor<0.005){el.classList.add('hidden');return}
     v=v||mvLeer(capa);
     const nom=nombreCat(cat);
     const fmt=x=>mon==='USDT'?usdtTxt(x):dinero(x,mon);
@@ -663,6 +669,10 @@ function mvNotaCompensada(capa,v){
             txt='Salieron '+fmt(sinDev)+' con '+nom+' que todavía no volvieron. Esto los devuelve'+(v.monto>0?' ('+fmt(dev)+')':'')+' y dejan de ser gasto.'+
                 (resto>=0.005?(comp?' Lo demás queda pendiente para cuando salga con '+nom+'.':' Lo que entra de más ('+fmt(resto)+') es ganancia.'):'');
         }else txt=nom+' se compensa: esto no es ganancia, y cuando salga con '+nom+' tampoco va a ser gasto.';
+    }else if(!comp){
+        const c=Math.min(aFavor,v.monto||0),gasto=roundMoney((v.monto||0)-c);
+        txt='Te quedaron '+fmt(aFavor)+' a favor en '+nom+' (de un reembolso). Se descuentan primero'+
+            (v.monto>0?(gasto>=0.005?': cuenta como gasto solo '+fmt(gasto)+'.':': este egreso no cuenta como gasto.'):'.');
     }else{
         const pend=recalcularCompensaciones(),k=raizCategoria(cat);
         let hay=((pend[k]||{})[mon])||0;
