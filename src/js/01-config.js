@@ -26,7 +26,7 @@ const CONFIG = {
      * Antes de cada commit: subir APP_VERSION y agregar la entrada en CHANGELOG.
      * La versión la ve el usuario en Más y en Novedades.
      * ═══════════════════════════════════════════════════════════════════════ */
-    APP_VERSION: '8.8.1',
+    APP_VERSION: '8.8.2',
     EMAIL_DOMAIN: '@p2p-tracker.app',
     /* v8.0.0 — Cada cuenta se identifica con su sigla sobre su color; las que
        tienen logo (ver LOGOS, abajo) muestran el logo. Los colores se
@@ -301,6 +301,11 @@ _selftestWireCompression();
  * type: 'feature' | 'improve' | 'fix' | 'perf'
  */
 const CHANGELOG = [
+    {version:'8.8.2', date:'2026-12-24', headline:'Un costo por USDT mal cargado se nota y se corrige desde Cuentas.', changes:[
+        {type:'fix', title:'Lotes que vienen de un ingreso', desc:'En Cuentas, los USDT que entraron por un ingreso (y no por una compra) ahora lo dicen, y al tocarlos se abre ese ingreso para verlo o editarlo. Antes no pasaba nada.'},
+        {type:'fix', title:'Aviso si el costo no tiene sentido', desc:'Si ponés que cada USDT te salió muy distinto de lo que comprabas ese día (más de un 10 %), la app pregunta antes de guardar. Y si ya hay un lote así, en Cuentas aparece "Revisá el costo".'},
+        {type:'improve', title:'El total, mientras cargás', desc:'Al cargar un ingreso de USDT se ve cuánto te costaron en total y a cuánto fue tu compra más cercana.'}
+    ]},
     {version:'8.8.1', date:'2026-12-15', headline:'Lo que sobró de un reembolso se usa en el próximo gasto, y Egresos por categoría ya no cuenta lo compensado.', changes:[
         {type:'fix', title:'Lo de más de un reembolso queda a favor', desc:'Si un reembolso trajo más de lo gastado (por ejemplo, +$169 en Hotel) y después sale plata otra vez con Hotel, primero se descuenta de esos $169: dejan de ser ganancia y del egreso nuevo solo es gasto lo que pasa.'},
         {type:'fix', title:'Egresos por categoría, sin lo compensado', desc:'En Egresos por categoría y en el resumen del mes, Préstamo, Empresa y las categorías con reembolsos muestran solo lo que es gasto. Lo que se compensó con plata que entró en la misma categoría ya no suma.'}

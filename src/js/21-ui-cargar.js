@@ -557,7 +557,7 @@ function abrirMovimiento(o){
                 '<span class="t">Los gané, no los compré<small>Apuestas, premios, regalos. Suman a la ganancia ese día.</small></span><span class="interruptor"></span></button></div>'+
             '<div data-r="bloque-tasa" data-campo="tasaRef"><label class="rotulo" for="mvTasa">A cuánto te salió cada USDT</label>'+
                 '<div class="campo-sufijo"><input class="campo" id="mvTasa" data-r="tasa" inputmode="decimal" autocomplete="off" placeholder="0,00" data-in="mv-calc"><span>$</span></div>'+
-                '<p class="nota-campo">Con esto se calcula la ganancia cuando los vendas.</p></div>'+
+                '<p class="nota-campo" data-r="nota-tasa"></p></div>'+
 
             '<div><span class="rotulo">Categoría</span><div data-r="cats"></div>'+
                 '<input class="campo hidden" data-r="cat-nueva" data-in="mv-cat-nueva" placeholder="Nombre de la categoría" maxlength="24" autocomplete="off" style="margin-top:10px" aria-label="Nueva categoría">'+
@@ -627,6 +627,10 @@ function mvCalcular(capa){
     g.textContent=st.id?'Guardar cambios':(st.tipo==='ingreso'?'Guardar ingreso':'Guardar egreso');
     const pie=q(cont,'pie');
     mvNotaCompensada(capa,v);
+    /* v8.8.2 — A cuánto comprabas y el total en pesos: un costo mal puesto se ve antes de guardar */
+    const ref=tasaCompraCercana(st.fecha||getUDateStr(),st.fecha?st.hora:getUTimeStr());
+    q(cont,'nota-tasa').textContent=(v.monto>0&&v.tasaRef>0?'En total te costaron '+dinero(roundMoney(v.monto*v.tasaRef),'UYU')+'. ':'')+
+        (ref?'Tu compra más cercana fue a '+dinero(ref,'UYU')+'. ':'')+'Con esto se calcula la ganancia cuando los vendas.';
     if(!st.cuenta||!(v.monto>0)){pie.textContent='';return}
     if(st.cuenta==='USDT'){
         const viejoEf=capa.viejo?efectoEnUsdt('movimientos',capa.viejo):0;
@@ -713,7 +717,7 @@ ACC['mv-guardar']=async t=>{
              ...(st.fecha?{fecha:st.fecha,hora:st.hora}:{})};
     st.guardando=true;t.disabled=true;
     try{
-        const r=await conConfirmacion(o=>guardarMovimiento(d,{...o,id:st.id}));
+        const r=await conConfirmacion(o=>guardarMovimiento(d,{...o,id:st.id}),{titulo:'¿Está bien el costo?'});
         if(r.ok){
             recordarCuenta(st.tipo,st.cuenta);
             invalidarItems();
@@ -950,9 +954,14 @@ function abrirLote(o){
         }});
 }
 ACC['lote-nuevo']=t=>abrirLote({reemplazar:desdeAcciones(t)});
-ACC['lo-guardar']=t=>{
+ACC['lo-guardar']=async t=>{
     const capa=capaDe(t),cont=capa.cont,st=capa.st;
-    const r=guardarLoteManual({cantidad:parseMonto(q(cont,'cant').value),precio:parsearTasa(q(cont,'precio').value)||0,fecha:q(cont,'fecha').value},{id:st.id});
+    if(st.guardando)return;
+    const d={cantidad:parseMonto(q(cont,'cant').value),precio:parsearTasa(q(cont,'precio').value)||0,fecha:q(cont,'fecha').value};
+    st.guardando=true;
+    let r;
+    try{r=await conConfirmacion(o=>guardarLoteManual(d,{...o,id:st.id}),{titulo:'¿Está bien el costo?'})}finally{st.guardando=false}
+    if(r.cancelado)return;
     if(r.ok){cerrarCapa(capa);avisar(st.id?'Cambios guardados.':'USDT agregados a tu inventario.')}
     else{st.hayError=true;mostrarError(capa,r.error,r.campo)}
 };

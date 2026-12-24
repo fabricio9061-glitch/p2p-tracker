@@ -26,7 +26,12 @@ function textoLote(l){
     if(l.carryover)return'de meses archivados';
     const cuando=cuandoCorto(l.fecha||'',l.hora||'');
     if(l.manual)return'cargado a mano, '+(l.fecha?fmtFechaCorta(l.fecha):'');
-    return(cuando.charAt(0).toLowerCase()+cuando.slice(1))+(l.tasa>0?', tasa '+fmtTasa(l.tasa,l.moneda||'UYU')+' + comisión':'');
+    return(cuando.charAt(0).toLowerCase()+cuando.slice(1))+(l.tasa>0?', tasa '+fmtTasa(l.tasa,l.moneda||'UYU')+' + comisión':buscarRegistro('movimientos',l.id)?', de un ingreso':'');
+}
+/* v8.8.2 — Un lote con un costo muy distinto de lo que se pagaba ese día */
+function avisoCosto(l){
+    const ref=loteCostoRaro(l);
+    return ref?'<br><small class="baja">Revisá el costo: comprabas a '+dinero(ref,'UYU')+'</small>':'';
 }
 
 function pintarCuentas(){
@@ -51,7 +56,7 @@ function pintarCuentas(){
             (cap.costoUSD?' y '+dinero(cap.costoUSD,'USD'):''):'No tenés USDT')+'</div>';
     if(lotes.length){
         html+='<div class="lotes">'+mostrar.map(l=>'<button type="button" class="lote" data-a="lote" data-id="'+escHtml(l.id)+'">'+
-            '<span><b>'+usdtTxt(l.disponible)+'</b><br><small>'+escHtml(textoLote(l))+'</small></span>'+
+            '<span><b>'+usdtTxt(l.disponible)+'</b><br><small>'+escHtml(textoLote(l))+'</small>'+avisoCosto(l)+'</span>'+
             '<span>'+dinero(l.precioCompra,l.moneda||'UYU')+'<br><small>cada uno</small></span></button>').join('')+'</div>';
         if(lotes.length>mostrar.length)html+='<button type="button" class="btn-texto" style="margin-left:36px" data-a="lotes-todos">Ver los '+lotes.length+' lotes</button>';
         html+='<div class="lotes-nota">Al vender se usa primero el lote más viejo.</div>';
@@ -84,6 +89,8 @@ ACC['lote']=t=>{
     if(l.carryover){avisar('Estos USDT vienen de meses archivados. Se corrigen desde Verificar que todo cuadre.');return}
     if(l.manual){abrirLote({id:l.id});return}
     if(buscarRegistro('operaciones',l.id))abrirDetalle('operaciones',l.id);
+    /* v8.8.2 — Los de un ingreso no abrían nada: no había forma de ver de dónde salían */
+    else if(buscarRegistro('movimientos',l.id))abrirDetalle('movimientos',l.id);
 };
 function abrirLoteDesdeDetalle(id){abrirLote({id})}
 
