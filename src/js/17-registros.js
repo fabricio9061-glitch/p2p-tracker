@@ -609,6 +609,11 @@ function guardarMovimiento(d,opts){
     if(prestamo>0)nuevo.prestamo=prestamo;else delete nuevo.prestamo;
     if(!viejo)nuevo.creado=new Date().toISOString();
     const sal=_chequeoSaldos('movimientos',viejo,nuevo);if(sal)return sal;
+    /* v8.8.2 — Un costo muy distinto de lo que se pagaba: se pregunta antes */
+    if(tasaRef>0&&!opts.forzar&&!(viejo&&viejo.tasaRef===tasaRef)){
+        const ref=costoRaro(tasaRef,fecha,hora);
+        if(ref)return{ok:false,confirmar:preguntaCostoRaro(tasaRef,ref)};
+    }
     if(descripcion&&!(AppState.datos.tags||[]).some(t=>tagKey(t)===tagKey(descripcion)))agregarTag(descripcion);
     return _terminar('movimientos',viejo,nuevo);
 }
@@ -706,6 +711,10 @@ function guardarLoteManual(d,opts){
     if(!(precio>0))return{ok:false,error:'Ingresá a cuánto te salió cada uno.',campo:'precio'};
     const fecha=d.fecha||getUDateStr();
     if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha)||fecha>getUDateStr())return{ok:false,error:'Elegí una fecha válida.',campo:'fecha'};
+    const raro=(prev,hora)=>{   /* v8.8.2 — igual que en los ingresos de USDT */
+        const ref=opts.forzar||prev===precio?0:costoRaro(precio,fecha,hora);
+        return ref?{ok:false,confirmar:preguntaCostoRaro(precio,ref)}:null;
+    };
     if(opts.id!=null){
         const l=(AppState.datos.lotes||[]).find(x=>x&&String(x.id)===String(opts.id));
         if(!l||!l.manual)return{ok:false,error:'Ese lote no se puede editar acá.'};
@@ -715,12 +724,14 @@ function guardarLoteManual(d,opts){
            usaron esos USDT dejaría vendido lo que no se tenía */
         const probs=revisarNegativos([{entidad:'lotes',antes,despues:{...antes,cantidad,precioCompra:precio,fecha}}]);
         if(probs.length)return _bloqueoNegativo(probs,{campo:'cantidad'});
+        const duda=l.carryover?null:raro(antes.precioCompra,antes.hora);if(duda)return duda;
         [l,decl].forEach(x=>{if(x){x.precioCompra=precio;x.cantidad=cantidad;x.disponible=cantidad;x.fecha=fecha}});
         if(decl)anotarCambios('lotes',antes,decl);
         if(decl&&decl!==l)l.cambios=decl.cambios;
         confirmarCambios([{tipo:'update',entidad:'lotes',id:l.id}]);
         return{ok:true,id:l.id,entidad:'lotes'};
     }
+    const duda=raro(null,getUTimeStr());if(duda)return duda;
     const id=uid();
     AppState.datos.lotes.push({id,fecha,hora:getUTimeStr(),precioCompra:precio,cantidad,disponible:cantidad,moneda:'UYU',manual:true,creado:new Date().toISOString()});
     confirmarCambios([{tipo:'create',entidad:'lotes',id}]);

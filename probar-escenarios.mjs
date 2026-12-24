@@ -356,6 +356,20 @@ caso('El aviso dice con qué se usó la plata del préstamo', (app, p) => {
     const r = p(borrar('movimientos', prestamo), false);
     if (!/con la transferencia a BBVA/.test(r.error)) throw new Error('No dice en qué se usó: ' + r.error);
 });
+caso('Ingreso de USDT con un costo fuera de lugar: pregunta, se marca y se corrige', (app, p) => {
+    base(app, p);
+    const d = { tipoMovimiento: 'ingreso', cuenta: 'USDT', monto: 69.99, tasaRef: 69.99, fecha: '2026-11-22', hora: '22:52' };
+    const antes = foto(app);
+    if (!app.guardarMovimiento(d, {}).confirmar) throw new Error('No preguntó por el costo');
+    if (foto(app) !== antes) throw new Error('Preguntó, pero cambió los datos');
+    const r = app.guardarMovimiento(d, { forzar: true });
+    const lote = () => app.AppState.datos.lotes.find(l => String(l.id) === String(r.id));
+    if (!r.ok || !(app.loteCostoRaro(lote()) > 0)) throw new Error('El lote guardado no queda marcado');
+    const ref = app.loteCostoRaro(lote());
+    p(a => a.guardarMovimiento({ ...d, tasaRef: ref }, { id: r.id }), true);
+    igual(lote().precioCompra, ref, 'Costo del lote corregido');
+    igual(app.loteCostoRaro(lote()), 0, 'Marca después de corregir');
+});
 caso('Cuenta nueva con saldo inicial: se pueden cargar compras de días anteriores', (app, p) => {
     const c = p(a => a.crearCuenta({ banco: 'Prex', nombre: 'Prex ahorro', saldo: 50000 }), true);
     igual(saldo(app, c.clave), 50000, 'Saldo inicial');

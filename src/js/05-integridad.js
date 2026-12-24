@@ -924,6 +924,42 @@ function tasasRecientesDe(tipo,moneda,cantidad){
     return res;
 }
 
+/* ═══ v8.8.2 — Costos por USDT que no tienen sentido ═══
+   En un ingreso de USDT (o al cargar USDT que ya tenías) el costo se escribe a
+   mano y se guardaba cualquier número. Con 69,99 USDT cargados a $69,99 cada
+   uno, el lote valía $1.980 de más: subía el capital y la venta de esos USDT
+   iba a dar pérdida. Se compara contra lo que se pagaba en ese momento: la
+   última compra en pesos hasta esa fecha o, si no había, la primera después. */
+const COSTO_MARGEN=0.10;
+function tasaCompraCercana(fecha,hora){
+    const k=(fecha||'')+(hora||'23:59');
+    let antes=null,despues=null;
+    ((AppState.datos&&AppState.datos.operaciones)||[]).forEach(op=>{
+        if(!op||op.tipo!=='compra'||(op.moneda||'UYU')!=='UYU'||!(op.tasa>0))return;
+        const ko=(op.fecha||'')+(op.hora||'00:00');
+        if(ko<=k){if(!antes||ko>antes.k)antes={k:ko,tasa:op.tasa}}
+        else if(!despues||ko<despues.k)despues={k:ko,tasa:op.tasa};
+    });
+    return antes?antes.tasa:despues?despues.tasa:0;
+}
+/* La tasa de referencia si el costo se aleja demasiado de ella; 0 si está bien
+   o si no hay compras con qué comparar */
+function costoRaro(precio,fecha,hora){
+    const ref=tasaCompraCercana(fecha,hora);
+    return ref>0&&precio>0&&Math.abs(precio-ref)>ref*COSTO_MARGEN?ref:0;
+}
+function preguntaCostoRaro(precio,ref){
+    return'Pusiste que cada USDT te salió '+fmtMonto(precio,'UYU')+', y en ese momento comprabas a '+fmtMonto(ref,'UYU')+
+        '. Va lo que te costó cada uno, no el total ni la cantidad.';
+}
+/* Si un lote ya guardado tiene un costo así: la tasa de referencia, o 0. Los de
+   compras quedan afuera: ahí la tasa es la de la orden. */
+function loteCostoRaro(l){
+    if(!l||l.carryover||l.tasa>0||(l.moneda||'UYU')!=='UYU')return 0;
+    if(!l.manual){const m=buscarRegistro('movimientos',l.id);if(!m||m.ganado)return 0}
+    return costoRaro(l.precioCompra,l.fecha,l.hora);
+}
+
 function getLotesActivosFIFO(){return AppState.datos.lotes.filter(l=>l.disponible>0).sort((a,b)=>(a.fecha+(a.hora||'00:00')).localeCompare(b.fecha+(b.hora||'00:00')))}
 
 /* ═══ Swipe gestures for cards (mobile) ═══ */
